@@ -13,10 +13,11 @@ header{padding:22px 0;border-bottom:1px solid var(--line);font:600 15px "Barlow 
 .seg button{background:none;border:0;color:var(--dim);padding:12px 20px;font:500 13px Barlow,sans-serif;letter-spacing:.18em;text-transform:uppercase;cursor:pointer}
 .seg button.on{background:#fff;color:#000}
 .seg button:disabled{opacity:.3;cursor:default}
+#variants{width:100%}#variants button{flex:1}
 .seg.arrows button{padding:12px 0;width:48px;font-size:18px;letter-spacing:0}
-.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);border:1px solid var(--line);margin-top:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);border:1px solid var(--line);}
 @media(max-width:860px){.grid{grid-template-columns:1fr}}
-#stage{position:relative;height:min(62vw,520px);min-height:320px;background:radial-gradient(ellipse at 50% 120%,#15181d 0,#000 70%)}
+#stage{position:relative;height:min(62vw,520px);min-height:320px;background:radial-gradient(ellipse at 50% 40%,#80868f 0,#4c515a 80%)}
 #stage canvas{display:block;width:100%;height:100%;touch-action:none}
 .side{border-left:1px solid var(--line);padding:22px;display:flex;flex-direction:column;gap:20px}
 @media(max-width:860px){.side{border-left:0;border-top:1px solid var(--line)}}
@@ -34,11 +35,11 @@ td{padding:7px 0;border-bottom:1px solid var(--line)}td:last-child{text-align:ri
 footer{margin-top:28px;padding-top:18px;border-top:1px solid var(--line);text-align:center;color:var(--dim);font:500 12px "Barlow Condensed",Arial Narrow,sans-serif;letter-spacing:.32em;text-transform:uppercase}
 </style></head><body><div class="wrap">
 <header>KZ&nbsp;PLATE</header>
-<div class="seg" id="variants"><button data-v="standard">Standard</button><button data-v="square">Square</button></div>
 <div class="grid">
  <div id="stage"></div>
  <div class="side">
   <div><input id="num" placeholder="610 XSA 05" autocomplete="off" spellcheck="false" aria-label="Plate number"><div id="err"></div></div>
+  <div class="seg" id="variants"><button data-v="standard">Standard</button><button data-v="square">Square</button></div>
   <div class="seg chips" id="themes"><button data-t="standard">Standard</button><button data-t="ev">Electric</button><button data-t="police">Police</button><button data-t="diplomatic">Diplomatic</button><button data-t="foreign">Foreign</button></div>
   <div class="row">
    <div class="seg" id="lug"><button data-l="0">No tab</button><button data-l="1">With tab</button></div>
@@ -79,7 +80,13 @@ const sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(40,-60,90);sc
 const ctl=new THREE.OrbitControls(cam,renderer.domElement);
 ctl.enableDamping=true;ctl.autoRotate=true;ctl.autoRotateSpeed=1.2;ctl.enablePan=false;
 renderer.domElement.addEventListener('pointerdown',()=>ctl.autoRotate=false);
-function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+let fitR=0;
+function fit(){
+ if(!fitR)return;
+ const half=cam.fov*Math.PI/360,hh=Math.atan(Math.tan(half)*cam.aspect),d=fitR*1.15/Math.sin(Math.min(half,hh));
+ cam.position.setLength(d);ctl.minDistance=d*.4;ctl.maxDistance=d*2;
+}
+function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();fit()}
 new ResizeObserver(size).observe(stage);size();
 let grp=null;
 (function loop(){requestAnimationFrame(loop);ctl.update();renderer.render(scene,cam)})();
@@ -128,8 +135,7 @@ function build(vals){
  for(const p of P)for(const g of p[2])grp.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:p[1],roughness:.55,metalness:.05})));
  const bb=new THREE.Box3().setFromObject(grp),c=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3());
  grp.position.set(-c.x,-c.y,-1);scene.add(grp);
- const d=Math.max(sz.x,sz.y*2.4)*1.25;
- cam.position.set(d*.18,-d*.55,d*.8);ctl.target.set(0,0,0);ctl.minDistance=d*.4;ctl.maxDistance=d*2;ctl.update();
+ cam.position.set(.18,-.55,.8);fitR=sz.length()/2;fit();ctl.target.set(0,0,0);ctl.update();
  parts=P;spec(sz,P);
 }
 function vol(g){
