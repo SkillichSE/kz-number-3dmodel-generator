@@ -42,6 +42,7 @@ footer{margin-top:28px;padding-top:18px;border-top:1px solid var(--line);text-al
   <div><input id="num" placeholder="610 XSA 05" autocomplete="off" spellcheck="false" aria-label="Plate number"><div id="err"></div></div>
   <div class="seg" id="variants"><button data-v="standard">Standard</button><button data-v="square">Square</button></div>
   <div class="seg chips" id="themes"><button data-t="standard">Standard</button><button data-t="ev">Electric</button><button data-t="police">Police</button><button data-t="diplomatic">Diplomatic</button><button data-t="foreign">Foreign</button></div>
+  <div class="seg" id="colors"><button data-c="2">2 colors</button><button data-c="4">4 colors</button></div>
   <div class="row">
    <div class="seg" id="lug"><button data-l="0">No tab</button><button data-l="1">With tab</button></div>
    <div class="seg arrows" id="sides"><button data-s="left" aria-label="Left">←</button><button data-s="top" aria-label="Top">↑</button><button data-s="bottom" aria-label="Bottom">↓</button><button data-s="right" aria-label="Right">→</button></div>
@@ -66,9 +67,10 @@ const CYR={'А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'
 const SIDES=['left','top','bottom','right'];
 const $=id=>document.getElementById(id);
 const store={get(){try{return JSON.parse(localStorage.getItem('kzplate'))||{}}catch(e){return{}}},set(o){try{localStorage.setItem('kzplate',JSON.stringify(o))}catch(e){}}};
-const S=Object.assign({num:'610 XSA 05',variant:'standard',theme:'standard',lug:true,side:'left'},store.get());
+const S=Object.assign({num:'610 XSA 05',variant:'standard',theme:'standard',colors:'2',lug:true,side:'left'},store.get());
 if(!D.V[S.variant])S.variant='standard';
 if(!THEMES[S.theme])S.theme='standard';
+if(S.colors!='4')S.colors='2';
 if(!SIDES.includes(S.side))S.side='left';
 let font=null,parts=[];
 try{const b=atob(D.font),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);font=opentype.parse(u.buffer)}catch(e){}
@@ -127,8 +129,8 @@ function build(vals){
   ['1_body',T.fg,[ext(shp(v.base),0,Z0),ext(shp(v.frame),Z0,ZW-Z0)]],
   ...face,
   ['4_text',T.fg,[ext(textShapes(v,vals),ZF,ZT)]],
-  ['5_flag_blue',FLAG.blue,[ext(shp(v.flag),ZF,.4)]],
-  ['6_flag_yellow',FLAG.yellow,[ext(shp(v.yel),ZF+.4,.4)]]
+  ['5_flag_blue',S.colors=='4'?FLAG.blue:T.fg,[ext(shp(v.flag),ZF,.4)]],
+  ['6_flag_yellow',S.colors=='4'?FLAG.yellow:T.fg,[ext(shp(v.yel),ZF+.4,.4)]]
  ];
  if(S.lug)P.splice(1+face.length,0,['3_lug',T.bg,[ext(lugShapes(v,S.side),0,ZW-.2)]]);
  if(grp){scene.remove(grp);grp.traverse(o=>o.geometry&&o.geometry.dispose())}
@@ -155,6 +157,7 @@ function norm(s){
  return s.match(/^(\d{0,3})([A-Z]{0,3})(\d{0,2})/).slice(1).filter(Boolean).join(' ');
 }
 function sync(){
+ document.querySelectorAll('#colors button').forEach(b=>b.classList.toggle('on',b.dataset.c==S.colors));
  if(S.theme=='ev'&&S.variant=='square')S.theme='standard';
  document.querySelectorAll('#themes button').forEach(b=>{b.classList.toggle('on',b.dataset.t==S.theme);b.disabled=b.dataset.t=='ev'&&S.variant=='square'});
  document.querySelectorAll('#variants button').forEach(b=>b.classList.toggle('on',b.dataset.v==S.variant));
@@ -179,6 +182,7 @@ $('num').addEventListener('input',e=>{
 });
 $('variants').onclick=e=>{const b=e.target.closest('button');if(b){S.variant=b.dataset.v;upd()}};
 $('themes').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){S.theme=b.dataset.t;upd()}};
+$('colors').onclick=e=>{const b=e.target.closest('button');if(b){S.colors=b.dataset.c;upd()}};
 $('lug').onclick=e=>{const b=e.target.closest('button');if(b){S.lug=b.dataset.l=='1';upd()}};
 $('sides').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){S.side=b.dataset.s;upd()}};
 
@@ -222,9 +226,14 @@ const tag=()=>{const p=parse(S.num)||{};return p.d+'-'+p.l+'-'+p.r};
 async function save(name,data){
  const msg=$('msg');
  try{
-  const d=await claude.use('downloads');
-  if(!d){msg.textContent='Download unavailable: open the page in claude.ai';return}
-  await d.save({filename:name,data});msg.textContent='Saved: '+name;
+  const d=typeof claude!=='undefined'&&claude.use?await claude.use('downloads'):null;
+  if(d)await d.save({filename:name,data});
+  else{
+   const a=document.createElement('a'),u=URL.createObjectURL(data);
+   a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(u),2000);
+  }
+  msg.textContent='Saved: '+name;
  }catch(e){msg.textContent=e&&e.code=='declined'?'Cancelled':'Save failed: '+((e&&e.message)||e)}
 }
 $('b3mf').onclick=async()=>save('KZ_'+S.variant+'_'+tag()+'.3mf',await pack());
